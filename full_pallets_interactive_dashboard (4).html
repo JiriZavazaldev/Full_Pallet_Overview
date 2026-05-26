@@ -1,0 +1,152 @@
+<html lang="en" data-theme="light"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Full Pallets Interactive Dashboard</title>
+<style>
+  :root { --bg:#f5f7fb; --card:#fff; --text:#1f2937; --muted:#6b7280; --prep:#f59e0b; --rel:#10b981; --line:#e5e7eb; --shadow:0 2px 12px rgba(0,0,0,.08); }
+  [data-theme="dark"] { --bg:#0f172a; --card:#111827; --text:#e5e7eb; --muted:#94a3b8; --line:#243041; --shadow:0 2px 12px rgba(0,0,0,.28); }
+  *{box-sizing:border-box} body{margin:0;padding:24px;background:var(--bg);color:var(--text);font-family:Arial,sans-serif}
+  .wrap{max-width:1280px;margin:0 auto}
+  .top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+  h1{margin:0;font-size:28px}.sub{color:var(--muted);margin-top:6px}
+  .controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  select,button,input{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px;box-shadow:var(--shadow)}
+  button{cursor:pointer}
+  .grid{display:grid;grid-template-columns:repeat(4,minmax(180px,1fr));gap:14px;margin-bottom:16px}
+  .kpi{background:var(--card);border-radius:16px;box-shadow:var(--shadow);padding:18px 18px 16px}
+  .kpi .label{color:var(--muted);font-size:13px;margin-bottom:8px}
+  .kpi .value{font-size:34px;font-weight:700;line-height:1}
+  .kpi .note{color:var(--muted);font-size:12px;margin-top:8px}
+  .kpi input{width:100%;font-size:34px;font-weight:700;padding:0;border:none;box-shadow:none;background:transparent;outline:none}
+  .kpi input::-webkit-outer-spin-button,.kpi input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+  .panel{background:var(--card);border-radius:16px;box-shadow:var(--shadow);padding:18px;margin-bottom:16px}
+  .panel h2{margin:0 0 12px 0;font-size:18px}
+  .bars{display:grid;gap:14px}.bar-row{display:grid;grid-template-columns:130px 1fr 70px;gap:12px;align-items:center}
+  .track{height:18px;background:#e9edf3;border-radius:999px;overflow:hidden;display:flex}.prepbar{background:var(--prep)}.relbar{background:var(--rel)}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--muted);font-size:13px;margin-top:10px}.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+  .table-wrap{overflow:auto} table{width:100%;border-collapse:collapse;min-width:740px} th,td{padding:12px 14px;border-bottom:1px solid var(--line);text-align:left} th{background:color-mix(in srgb,var(--card) 92%,var(--bg));position:sticky;top:0;z-index:1}
+  tr:hover td{background:color-mix(in srgb,var(--bg) 88%,var(--accent))}
+  .badge{padding:4px 10px;border-radius:999px;color:#fff;font-size:12px;display:inline-block}.bprep{background:var(--prep)}.brel{background:var(--rel)}
+  .small{font-size:12px;color:var(--muted)}.two{display:grid;grid-template-columns:1.2fr .8fr;gap:16px}
+  @media (max-width:1100px){.grid{grid-template-columns:repeat(2,minmax(180px,1fr))}.two{grid-template-columns:1fr}}
+  @media (max-width:700px){body{padding:14px}.grid{grid-template-columns:1fr}.bar-row{grid-template-columns:100px 1fr 55px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Full Pallets Interactive Dashboard</h1>
+      <div class="sub">WA/VNA and MLOA split by Preparation and Released</div>
+    </div>
+    <div class="controls">
+      <select id="areaFilter" onchange="applyFilters()"><option value="all">All areas</option><option value="WA/VNA">WA/VNA</option><option value="MLOA">MLOA</option></select>
+      <select id="statusFilter" onchange="applyFilters()"><option value="all">All status</option><option value="Preparation">Preparation</option><option value="Released">Released</option></select>
+      <input id="searchBox" type="text" placeholder="Search..." oninput="applyFilters()">
+      <button id="themeBtn" onclick="toggleTheme()"><span id="themeIcon">🌙</span> <span id="themeText">Dark mode</span></button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="kpi"><div class="label">WA / VNA Preparation</div><div class="value"><input id="waPrep" type="number" min="0" inputmode="numeric"></div><div class="note">Full pallets in prep</div></div>
+    <div class="kpi"><div class="label">WA / VNA Released</div><div class="value"><input id="waRel" type="number" min="0" inputmode="numeric"></div><div class="note">Full pallets released</div></div>
+    <div class="kpi"><div class="label">MLOA Preparation</div><div class="value"><input id="mloaPrep" type="number" min="0" inputmode="numeric"></div><div class="note">Full pallets in prep</div></div>
+    <div class="kpi"><div class="label">MLOA Released</div><div class="value"><input id="mloaRel" type="number" min="0" inputmode="numeric"></div><div class="note">Full pallets released</div></div>
+  </div>
+  <div style="text-align:center;margin:10px 0 16px 0;"><button onclick="updateCounts()">Update counts</button><button onclick="saveToHTML()" style="margin-left:10px;">Save to HTML</button></div>
+
+  <div class="two">
+    <div class="panel">
+      <h2>Status overview</h2>
+      <div class="bars" id="bars"><div class="bar-row"><div><strong>WA/VNA</strong></div><div class="track"><div class="prepbar" style="width:0%"></div><div class="relbar" style="width:0%"></div></div><div>0</div></div><div class="bar-row"><div><strong>MLOA</strong></div><div class="track"><div class="prepbar" style="width:42.97520661157025%"></div><div class="relbar" style="width:57.02479338842975%"></div></div><div>121</div></div></div>
+      <div class="legend"><span><span class="dot" style="background:var(--prep)"></span>Preparation</span><span><span class="dot" style="background:var(--rel)"></span>Released</span></div>
+    </div>
+    <div class="panel"><h2>Notes</h2><div class="small">Edit the numbers directly in the KPI cards, then click Update counts.</div><div class="small" style="margin-top:10px;">Use filters to focus on one area or one status.</div><div class="small" style="margin-top:10px;">Save to HTML downloads a new file with the edited numbers stored.</div></div>
+  </div>
+
+  <div class="panel">
+    <h2>Detail table</h2>
+    <div class="table-wrap"><table id="dataTable"><thead><tr><th>Area</th><th>Status</th><th>Count</th><th>Total</th><th>Share</th></tr></thead><tbody><tr><td>WA/VNA</td><td><span class="badge bprep">Preparation</span></td><td>0</td><td>0</td><td>0%</td></tr><tr><td>WA/VNA</td><td><span class="badge brel">Released</span></td><td>0</td><td>0</td><td>0%</td></tr><tr><td>MLOA</td><td><span class="badge bprep">Preparation</span></td><td>52</td><td>121</td><td>43%</td></tr><tr><td>MLOA</td><td><span class="badge brel">Released</span></td><td>69</td><td>121</td><td>57%</td></tr></tbody></table></div>
+  </div>
+</div>
+<script>
+  let data = [
+    { area: 'WA/VNA', status: 'Preparation', count: 0 },
+    { area: 'WA/VNA', status: 'Released', count: 0 },
+    { area: 'MLOA', status: 'Preparation', count: 52 },
+    { area: 'MLOA', status: 'Released', count: 69 },
+  ];
+
+  function getTheme(){ return localStorage.getItem('theme') || 'light'; }
+  function setTheme(theme){
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem('theme', theme);
+    const isDark = theme === 'dark';
+    document.getElementById('themeIcon').textContent = isDark ? '☀️' : '🌙';
+    document.getElementById('themeText').textContent = isDark ? 'Light mode' : 'Dark mode';
+  }
+  function toggleTheme(){ setTheme(getTheme() === 'dark' ? 'light' : 'dark'); }
+  setTheme(getTheme());
+
+  function setupInputs(){
+    document.getElementById('waPrep').value = 58;
+    document.getElementById('waRel').value = 101;
+    document.getElementById('mloaPrep').value = 26;
+    document.getElementById('mloaRel').value = 64;
+  }
+
+  function updateCounts(){
+    data = [
+      { area: 'WA/VNA', status: 'Preparation', count: parseInt(document.getElementById('waPrep').value || 0, 10) },
+      { area: 'WA/VNA', status: 'Released', count: parseInt(document.getElementById('waRel').value || 0, 10) },
+      { area: 'MLOA', status: 'Preparation', count: parseInt(document.getElementById('mloaPrep').value || 0, 10) },
+      { area: 'MLOA', status: 'Released', count: parseInt(document.getElementById('mloaRel').value || 0, 10) },
+    ];
+    applyFilters();
+  }
+
+  function saveToHTML(){
+    const waPrep = parseInt(document.getElementById('waPrep').value || 0, 10);
+    const waRel = parseInt(document.getElementById('waRel').value || 0, 10);
+    const mloaPrep = parseInt(document.getElementById('mloaPrep').value || 0, 10);
+    const mloaRel = parseInt(document.getElementById('mloaRel').value || 0, 10);
+    const html = document.documentElement.outerHTML
+      .replace(/let data = \[[\s\S]*?\];/, `let data = [
+    { area: 'WA/VNA', status: 'Preparation', count: ${waPrep} },
+    { area: 'WA/VNA', status: 'Released', count: ${waRel} },
+    { area: 'MLOA', status: 'Preparation', count: ${mloaPrep} },
+    { area: 'MLOA', status: 'Released', count: ${mloaRel} },
+  ];`);
+    const blob = new Blob([html], {type:'text/html'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'full_pallets_interactive_dashboard.html';
+    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+  }
+
+  function applyFilters(){
+    const area = document.getElementById('areaFilter').value;
+    const status = document.getElementById('statusFilter').value;
+    const q = document.getElementById('searchBox').value.toLowerCase().trim();
+    const filtered = data.filter(d => (area === 'all' || d.area === area) && (status === 'all' || d.status === status) && (d.area + ' ' + d.status).toLowerCase().includes(q));
+    const totals = filtered.reduce((a,d)=>{a.visible+=d.count; if(d.status==='Preparation') a.prep+=d.count; if(d.status==='Released') a.rel+=d.count; return a;},{visible:0,prep:0,rel:0});
+    const byArea = {};
+    filtered.forEach(d => { if(!byArea[d.area]) byArea[d.area] = {Preparation:0, Released:0}; byArea[d.area][d.status] = d.count; });
+    const bars = document.getElementById('bars'); bars.innerHTML = '';
+    ['WA/VNA','MLOA'].forEach(areaName => {
+      const p = byArea[areaName]?.Preparation || 0; const r = byArea[areaName]?.Released || 0; const t = p + r; if(!t && area !== 'all' && area !== areaName) return;
+      const pPct = t ? p/t*100 : 0, rPct = t ? r/t*100 : 0;
+      bars.innerHTML += `<div class="bar-row"><div><strong>${areaName}</strong></div><div class="track"><div class="prepbar" style="width:${pPct}%"></div><div class="relbar" style="width:${rPct}%"></div></div><div>${t}</div></div>`;
+    });
+    document.querySelector('#dataTable tbody').innerHTML = filtered.map(d => {
+      const totalArea = filtered.filter(x => x.area === d.area).reduce((s,x)=>s+x.count,0);
+      const share = totalArea ? Math.round(d.count/totalArea*100) + '%' : '0%';
+      return `<tr><td>${d.area}</td><td><span class="badge ${d.status==='Preparation'?'bprep':'brel'}">${d.status}</span></td><td>${d.count}</td><td>${totalArea}</td><td>${share}</td></tr>`;
+    }).join('');
+  }
+
+  setupInputs();
+  applyFilters();
+</script>
+
+</body></html>
